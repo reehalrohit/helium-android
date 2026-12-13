@@ -1,0 +1,65 @@
+name: Android Build Configuration
+
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-config:
+    name: Validate Android build configuration
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Validate shell syntax
+        run: |
+          bash -n android/build.sh
+          grep -Fq 'install-build-deps.sh" --android' android/build.sh
+          grep -Fq 'chrome_public_apk' android/build.sh
+
+      - name: Set up Python for icon generation
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install icon generator dependency
+        run: python -m pip install --disable-pip-version-check Pillow==11.3.0
+
+      - name: Validate Python checkout utility
+        run: |
+          python3 -m py_compile utils/clone.py utils/generate_android_icons.py
+          python3 utils/clone.py --help | grep -q -- android
+          python3 utils/generate_android_icons.py
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+
+          root = Path("resources/android_icons")
+          sizes = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
+          for density, size in sizes.items():
+              for name in ("app_icon.png", "layered_app_icon.png", "layered_app_icon_background.png"):
+                  path = root / f"mipmap-{density}" / name
+                  assert path.is_file(), f"Missing generated icon: {path}"
+                  with Image.open(path) as icon:
+                      assert icon.size == (size, size), f"Unexpected size for {path}: {icon.size}"
+                      assert icon.mode == "RGBA", f"Unexpected image mode for {path}: {icon.mode}"
+          with Image.open(root / "mipmap-xxxhdpi/layered_app_icon.png") as foreground:
+              assert foreground.getchannel("A").getextrema()[0] == 0, "Adaptive foreground must retain transparency"
+          PY
+
+      - name: Validate isolated Android GN configuration
+        run: |
+          grep -Fqx 'target_os = "android"' android/flags.gn
+          grep -Fqx 'target_cpu = "arm64"' android/flags.gn
+          grep -Fqx 'safe_browsing_mode = 2' android/flags.gn
+          grep -Fqx 'chrome_public_manifest_package = "org.helium.browser.dev"' android/flags.gn
+          ! grep -Fq 'target_os = "android"' flags.gn
