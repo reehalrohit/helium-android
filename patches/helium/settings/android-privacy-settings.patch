@@ -5,51 +5,57 @@
 
 --- a/chrome/android/java/res/xml/privacy_preferences.xml
 +++ b/chrome/android/java/res/xml/privacy_preferences.xml
-@@ -15,7 +15,12 @@
-   <org.chromium.components.browser_ui.settings.ChromeBasePreference
-       android:key="third_party_cookies"
-       android:title="@string/third_party_cookies_link_row_label"
-       android:fragment="org.chromium.components.browser_ui.site_settings.SingleCategorySettings"/>
-+  <org.chromium.components.browser_ui.settings.ChromeSwitchPreference
-+      android:key="helium_noise_enabled"
-+      android:title="Fingerprinting protection"
-+      android:summary="Makes browser and device fingerprinting harder with subtle, site-specific variation. Fingerprinting cannot be prevented completely."
-+      android:persistent="false"/>
-   <org.chromium.components.browser_ui.settings.ChromeBasePreference
-       android:key="do_not_track"
-       android:title="@string/do_not_track_title"
+@@ -24,7 +24,12 @@
+     <org.chromium.components.browser_ui.settings.ChromeBasePreference
+         android:key="third_party_cookies"
+         android:title="@string/third_party_cookies_link_row_label"
+         android:fragment="org.chromium.components.browser_ui.site_settings.SingleCategorySettings" />
++    <org.chromium.components.browser_ui.settings.ChromeSwitchPreference
++        android:key="helium_noise_enabled"
++        android:title="Fingerprinting protection"
++        android:summary="Makes browser and device fingerprinting harder with subtle, site-specific variation. Fingerprinting cannot be prevented completely."
++        android:persistent="false" />
+     <org.chromium.components.browser_ui.settings.ChromeBasePreference
+         android:key="do_not_track"
+         android:title="@string/do_not_track_title"
 --- a/chrome/android/java/src/org/chromium/chrome/browser/privacy/settings/PrivacySettings.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/privacy/settings/PrivacySettings.java
-@@ -55,2 +55,3 @@
-   private static final String PREF_PASSWORD_LEAK_DETECTION = "password_leak_detection";
-+  private static final String PREF_HELIUM_NOISE = "helium_noise_enabled";
-   private static final String PREF_SYNC_AND_SERVICES_LINK = "sync_and_services_link";
-@@ -185,3 +186,7 @@
-   ChromeSwitchPreference canMakePaymentPref =
-       (ChromeSwitchPreference) findPreference(PREF_CAN_MAKE_PAYMENT);
-   canMakePaymentPref.setOnPreferenceChangeListener(this);
+@@ -97,2 +97,3 @@
+     private static final String PREF_PASSWORD_LEAK_DETECTION = "password_leak_detection";
++    private static final String PREF_HELIUM_NOISE = "helium_noise_enabled";
+     private static final String PREF_SYNC_AND_SERVICES_LINK = "sync_and_services_link";
+@@ -202,4 +202,8 @@
+         ChromeSwitchPreference canMakePaymentPref =
+                 (ChromeSwitchPreference) findPreference(PREF_CAN_MAKE_PAYMENT);
+         canMakePaymentPref.setOnPreferenceChangeListener(this);
 +
-+  ChromeSwitchPreference heliumNoisePref =
-+      (ChromeSwitchPreference) findPreference(PREF_HELIUM_NOISE);
-+  heliumNoisePref.setOnPreferenceChangeListener(this);
-@@ -350,4 +355,6 @@
-   if (PREF_CAN_MAKE_PAYMENT.equals(key)) {
-     UserPrefs.get(getProfile())
-         .setBoolean(Pref.CAN_MAKE_PAYMENT_ENABLED, (boolean) newValue);
-+  } else if (PREF_HELIUM_NOISE.equals(key)) {
-+    UserPrefs.get(getProfile()).setBoolean("helium.noise.enabled", (boolean) newValue);
-   } else if (PREF_HTTPS_FIRST_MODE_LEGACY.equals(key)) {
-@@ -400,4 +407,13 @@
-   if (canMakePaymentPref != null) {
-     canMakePaymentPref.setChecked(
-         UserPrefs.get(getProfile()).getBoolean(Pref.CAN_MAKE_PAYMENT_ENABLED));
-   }
++        ChromeSwitchPreference heliumNoisePref =
++                (ChromeSwitchPreference) findPreference(PREF_HELIUM_NOISE);
++        heliumNoisePref.setOnPreferenceChangeListener(this);
+ 
+         // TODO(crbug.com/349860796): Remove old version (PREF_HTTPS_FIRST_MODE_LEGACY)
+@@ -358,4 +362,6 @@
+         if (PREF_CAN_MAKE_PAYMENT.equals(key)) {
+             UserPrefs.get(getProfile())
+                     .setBoolean(Pref.CAN_MAKE_PAYMENT_ENABLED, (boolean) newValue);
++        } else if (PREF_HELIUM_NOISE.equals(key)) {
++            UserPrefs.get(getProfile()).setBoolean("helium.noise.enabled", (boolean) newValue);
+         } else if (PREF_HTTPS_FIRST_MODE_LEGACY.equals(key)) {
+@@ -390,7 +396,16 @@
+         ChromeSwitchPreference canMakePaymentPref =
+                 (ChromeSwitchPreference) findPreference(PREF_CAN_MAKE_PAYMENT);
+         if (canMakePaymentPref != null) {
+             canMakePaymentPref.setChecked(
+                     UserPrefs.get(getProfile()).getBoolean(Pref.CAN_MAKE_PAYMENT_ENABLED));
+         }
+ 
++        ChromeSwitchPreference heliumNoisePref =
++                (ChromeSwitchPreference) findPreference(PREF_HELIUM_NOISE);
++        if (heliumNoisePref != null) {
++            heliumNoisePref.setEnabled(
++                    !UserPrefs.get(getProfile()).isManagedPreference("helium.noise.enabled"));
++            heliumNoisePref.setChecked(
++                    UserPrefs.get(getProfile()).getBoolean("helium.noise.enabled"));
++        }
 +
-+  ChromeSwitchPreference heliumNoisePref =
-+      (ChromeSwitchPreference) findPreference(PREF_HELIUM_NOISE);
-+  if (heliumNoisePref != null) {
-+    heliumNoisePref.setEnabled(
-+        !UserPrefs.get(getProfile()).isManagedPreference("helium.noise.enabled"));
-+    heliumNoisePref.setChecked(
-+        UserPrefs.get(getProfile()).getBoolean("helium.noise.enabled"));
-+  }
+         Preference doNotTrackPref = findPreference(PREF_DO_NOT_TRACK);
