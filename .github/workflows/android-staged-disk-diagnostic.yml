@@ -1,0 +1,105 @@
+name: Android staged disk diagnostic
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-staged-disk-diagnostic
+  cancel-in-progress: true
+
+jobs:
+  chromium-checkout:
+    name: Measure Chromium Android checkout
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Check out Helium repository
+        uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Set up required Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.10"
+
+      - name: Prepare Python environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build-diagnostics build/android
+          python -m venv build/android/venv
+          build/android/venv/bin/python -m pip install --disable-pip-version-check -r .requirements.txt
+
+      - name: Record initial runner capacity
+        shell: bash
+        run: |
+          {
+            echo "Stage: before Chromium checkout"
+            date -u
+            uname -a
+            nproc
+            free -h
+            df -hT "$GITHUB_WORKSPACE"
+            df -Pk "$GITHUB_WORKSPACE" | awk 'NR==2 {printf "AVAILABLE_BYTES=%s\n", $4 * 1024}'
+          } | tee build-diagnostics/checkout-stage.txt
+
+      - name: Sync pinned Chromium source and Android dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build-diagnostics
+          MIN_FREE_GIB=15
+          MIN_FREE_BYTES=$((MIN_FREE_GIB * 1024 * 1024 * 1024))
+          echo "Safety stop threshold: ${MIN_FREE_GIB} GiB free"
+          setsid bash -c '
+            set -euo pipefail
+            export PATH="$GITHUB_WORKSPACE/build/android/venv/bin:$PATH"
+            python utils/clone.py --pgo android --output "$GITHUB_WORKSPACE/build/android/src"
+          ' &
+          BUILD_PID=$!
+          STOPPED_FOR_DISK=0
+          while kill -0 "$BUILD_PID" 2>/dev/null; do
+            sleep 20
+            AVAILABLE_KB=$(df -Pk "$GITHUB_WORKSPACE" | awk 'NR==2 {print $4}')
+            AVAILABLE_BYTES=$((AVAILABLE_KB * 1024))
+            printf '%s available bytes: %s\n' "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" "$AVAILABLE_BYTES" | tee -a build-diagnostics/checkout-stage.txt
+            if [ "$AVAILABLE_BYTES" -lt "$MIN_FREE_BYTES" ]; then
+              echo "SAFETY_STOP=free disk fell below ${MIN_FREE_GIB} GiB" | tee -a build-diagnostics/checkout-stage.txt
+              STOPPED_FOR_DISK=1
+              kill -TERM -- "-$BUILD_PID" 2>/dev/null || true
+              sleep 10
+              kill -KILL -- "-$BUILD_PID" 2>/dev/null || true
+              break
+            fi
+          done
+          set +e
+          wait "$BUILD_PID"
+          BUILD_STATUS=$?
+          set -e
+          {
+            echo "CHECKOUT_EXIT_CODE=$BUILD_STATUS"
+            echo "SAFETY_STOP=$STOPPED_FOR_DISK"
+            echo "Final disk:"
+            df -hT "$GITHUB_WORKSPACE"
+            echo "Chromium source size:"
+            du -sh build/android/src 2>/dev/null || true
+          } | tee -a build-diagnostics/checkout-stage.txt
+          if [ "$STOPPED_FOR_DISK" -eq 1 ]; then
+            echo "Checkout stopped safely at the configured disk reserve."
+            exit 0
+          fi
+          exit "$BUILD_STATUS"
+
+      - name: Upload staged diagnostic report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: helium-android-checkout-stage
+          path: build-diagnostics/checkout-stage.txt
+          if-no-files-found: warn
+          retention-days: 14
