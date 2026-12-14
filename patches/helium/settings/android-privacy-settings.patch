@@ -1,11 +1,11 @@
-# Native Android privacy controls for Helium Noise.
-# The master switch uses the existing profile preference registered by
-# helium/settings/helium-noise-settings.patch. Site exceptions use Chromium's
-# existing HELIUM_NOISE content-setting category.
+# Native Android master control for Helium Noise.
+# Uses the profile preference registered by helium/core/noise/core.patch.
+# Per-site exceptions are intentionally not exposed here until the native
+# SiteSettingsCategory and ContentSettingsResources mappings are implemented.
 
 --- a/chrome/android/java/res/xml/privacy_preferences.xml
 +++ b/chrome/android/java/res/xml/privacy_preferences.xml
-@@ -15,6 +15,16 @@
+@@ -15,6 +15,12 @@
    <org.chromium.components.browser_ui.settings.ChromeBasePreference
        android:key="third_party_cookies"
        android:title="@string/third_party_cookies_link_row_label"
@@ -15,22 +15,16 @@
 +      android:title="Fingerprinting protection"
 +      android:summary="Makes browser and device fingerprinting harder with subtle, site-specific variation. Fingerprinting cannot be prevented completely."
 +      android:persistent="false"/>
-+  <org.chromium.components.browser_ui.settings.ChromeBasePreference
-+      android:key="helium_noise_sites"
-+      android:title="Fingerprinting protection site exceptions"
-+      android:summary="Choose websites where fingerprinting protection is turned off or explicitly allowed."
-+      android:fragment="org.chromium.components.browser_ui.site_settings.SingleCategorySettings"/>
    <org.chromium.components.browser_ui.settings.ChromeBasePreference
        android:key="do_not_track"
        android:title="@string/do_not_track_title"
 --- a/chrome/android/java/src/org/chromium/chrome/browser/privacy/settings/PrivacySettings.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/privacy/settings/PrivacySettings.java
-@@ -55,6 +55,8 @@
+@@ -55,6 +55,7 @@
    private static final String PREF_PASSWORD_LEAK_DETECTION = "password_leak_detection";
 +  private static final String PREF_HELIUM_NOISE = "helium_noise_enabled";
-+  private static final String PREF_HELIUM_NOISE_SITES = "helium_noise_sites";
    private static final String PREF_SYNC_AND_SERVICES_LINK = "sync_and_services_link";
-@@ -185,6 +187,17 @@
+@@ -185,6 +186,10 @@
    ChromeSwitchPreference canMakePaymentPref =
        (ChromeSwitchPreference) findPreference(PREF_CAN_MAKE_PAYMENT);
    canMakePaymentPref.setOnPreferenceChangeListener(this);
@@ -38,21 +32,14 @@
 +  ChromeSwitchPreference heliumNoisePref =
 +      (ChromeSwitchPreference) findPreference(PREF_HELIUM_NOISE);
 +  heliumNoisePref.setOnPreferenceChangeListener(this);
-+
-+  Preference heliumNoiseSitesPref = findPreference(PREF_HELIUM_NOISE_SITES);
-+  heliumNoiseSitesPref.getExtras().putString(
-+      SingleCategorySettings.EXTRA_CATEGORY, "helium-noise");
-+  heliumNoiseSitesPref.getExtras().putString(
-+      SingleCategorySettings.EXTRA_TITLE,
-+      assumeNonNull(heliumNoiseSitesPref.getTitle()).toString());
-@@ -350,6 +363,8 @@
+@@ -350,6 +355,8 @@
    if (PREF_CAN_MAKE_PAYMENT.equals(key)) {
      UserPrefs.get(getProfile())
          .setBoolean(Pref.CAN_MAKE_PAYMENT_ENABLED, (boolean) newValue);
 +  } else if (PREF_HELIUM_NOISE.equals(key)) {
 +    UserPrefs.get(getProfile()).setBoolean("helium.noise.enabled", (boolean) newValue);
    } else if (PREF_HTTPS_FIRST_MODE_LEGACY.equals(key)) {
-@@ -400,6 +415,15 @@
+@@ -400,6 +407,14 @@
    if (canMakePaymentPref != null) {
      canMakePaymentPref.setChecked(
          UserPrefs.get(getProfile()).getBoolean(Pref.CAN_MAKE_PAYMENT_ENABLED));
