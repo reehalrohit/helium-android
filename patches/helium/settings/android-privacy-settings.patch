@@ -24,7 +24,7 @@
      private static final String PREF_PASSWORD_LEAK_DETECTION = "password_leak_detection";
 +    private static final String PREF_HELIUM_NOISE = "helium_noise_enabled";
      private static final String PREF_SYNC_AND_SERVICES_LINK = "sync_and_services_link";
-@@ -202,4 +202,8 @@
+@@ -202,5 +203,9 @@
          ChromeSwitchPreference canMakePaymentPref =
                  (ChromeSwitchPreference) findPreference(PREF_CAN_MAKE_PAYMENT);
          canMakePaymentPref.setOnPreferenceChangeListener(this);
@@ -34,14 +34,14 @@
 +        heliumNoisePref.setOnPreferenceChangeListener(this);
  
          // TODO(crbug.com/349860796): Remove old version (PREF_HTTPS_FIRST_MODE_LEGACY)
-@@ -358,4 +362,6 @@
+@@ -358,4 +363,6 @@
          if (PREF_CAN_MAKE_PAYMENT.equals(key)) {
              UserPrefs.get(getProfile())
                      .setBoolean(Pref.CAN_MAKE_PAYMENT_ENABLED, (boolean) newValue);
 +        } else if (PREF_HELIUM_NOISE.equals(key)) {
 +            UserPrefs.get(getProfile()).setBoolean("helium.noise.enabled", (boolean) newValue);
          } else if (PREF_HTTPS_FIRST_MODE_LEGACY.equals(key)) {
-@@ -390,7 +396,16 @@
+@@ -390,8 +397,17 @@
          ChromeSwitchPreference canMakePaymentPref =
                  (ChromeSwitchPreference) findPreference(PREF_CAN_MAKE_PAYMENT);
          if (canMakePaymentPref != null) {
