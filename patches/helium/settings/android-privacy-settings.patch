@@ -5,7 +5,7 @@
 
 --- a/chrome/android/java/res/xml/privacy_preferences.xml
 +++ b/chrome/android/java/res/xml/privacy_preferences.xml
-@@ -24,7 +24,12 @@
+@@ -23,7 +23,12 @@
      <org.chromium.components.browser_ui.settings.ChromeBasePreference
          android:key="third_party_cookies"
          android:title="@string/third_party_cookies_link_row_label"
