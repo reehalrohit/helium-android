@@ -1,0 +1,85 @@
+# Native Android privacy controls for Helium Noise.
+# The master switch uses the existing profile preference registered by
+# helium/settings/helium-noise-settings.patch. Site exceptions use Chromium's
+# existing HELIUM_NOISE content-setting category.
+
+--- a/chrome/android/java/res/xml/privacy_preferences.xml
++++ b/chrome/android/java/res/xml/privacy_preferences.xml
+@@ -22,6 +22,16 @@
+     android:title="@string/third_party_cookies_link_row_label"
+     android:fragment="org.chromium.components.browser_ui.site_settings.SingleCategorySettings"/>
++  <org.chromium.components.browser_ui.settings.ChromeSwitchPreference
++      android:key="helium_noise_enabled"
++      android:title="@string/helium_noise_title"
++      android:summary="@string/helium_noise_summary"
++      android:persistent="false"/>
++  <org.chromium.components.browser_ui.settings.ChromeBasePreference
++      android:key="helium_noise_sites"
++      android:title="@string/helium_noise_sites_title"
++      android:summary="@string/helium_noise_sites_summary"
++      android:fragment="org.chromium.components.browser_ui.site_settings.SingleCategorySettings"/>
+   <org.chromium.components.browser_ui.settings.ChromeBasePreference
+     android:key="do_not_track"
+     android:title="@string/do_not_track_title"
+--- a/chrome/android/java/src/org/chromium/chrome/browser/privacy/settings/PrivacySettings.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/privacy/settings/PrivacySettings.java
+@@ -78,6 +78,8 @@ public class PrivacySettings extends ChromeBaseSettingsFragment
+   private static final String PREF_PASSWORD_LEAK_DETECTION = "password_leak_detection";
++  private static final String PREF_HELIUM_NOISE = "helium_noise_enabled";
++  private static final String PREF_HELIUM_NOISE_SITES = "helium_noise_sites";
+   private static final String PREF_SYNC_AND_SERVICES_LINK = "sync_and_services_link";
+@@ -190,6 +192,17 @@ public void onCreatePreferences(@Nullable Bundle savedInstanceState, @Nullable
+   ChromeSwitchPreference canMakePaymentPref =
+       (ChromeSwitchPreference) findPreference(PREF_CAN_MAKE_PAYMENT);
+   canMakePaymentPref.setOnPreferenceChangeListener(this);
++
++  ChromeSwitchPreference heliumNoisePref =
++      (ChromeSwitchPreference) findPreference(PREF_HELIUM_NOISE);
++  heliumNoisePref.setOnPreferenceChangeListener(this);
++
++  Preference heliumNoiseSitesPref = findPreference(PREF_HELIUM_NOISE_SITES);
++  heliumNoiseSitesPref.getExtras().putString(
++      SingleCategorySettings.EXTRA_CATEGORY, "helium-noise");
++  heliumNoiseSitesPref.getExtras().putString(
++      SingleCategorySettings.EXTRA_TITLE,
++      assumeNonNull(heliumNoiseSitesPref.getTitle()).toString());
+@@ -344,6 +357,9 @@ public boolean onPreferenceChange(Preference preference, Object newValue) {
+   if (PREF_CAN_MAKE_PAYMENT.equals(key)) {
+     UserPrefs.get(getProfile())
+         .setBoolean(Pref.CAN_MAKE_PAYMENT_ENABLED, (boolean) newValue);
++  } else if (PREF_HELIUM_NOISE.equals(key)) {
++    UserPrefs.get(getProfile()).setBoolean("helium.noise.enabled", (boolean) newValue);
+   } else if (PREF_HTTPS_FIRST_MODE_LEGACY.equals(key)) {
+@@ -390,6 +406,16 @@ public void updatePreferences() {
+   ChromeSwitchPreference canMakePaymentPref =
+       (ChromeSwitchPreference) findPreference(PREF_CAN_MAKE_PAYMENT);
+   if (canMakePaymentPref != null) {
+     canMakePaymentPref.setChecked(
+         UserPrefs.get(getProfile()).getBoolean(Pref.CAN_MAKE_PAYMENT_ENABLED));
+   }
++
++  ChromeSwitchPreference heliumNoisePref =
++      (ChromeSwitchPreference) findPreference(PREF_HELIUM_NOISE);
++  if (heliumNoisePref != null) {
++    heliumNoisePref.setEnabled(
++        !UserPrefs.get(getProfile()).isManagedPreference("helium.noise.enabled"));
++    heliumNoisePref.setChecked(
++        UserPrefs.get(getProfile()).getBoolean("helium.noise.enabled"));
++  }
+--- a/chrome/android/java/strings/android_chrome_strings.grd
++++ b/chrome/android/java/strings/android_chrome_strings.grd
+@@ -1,5 +1,21 @@
+ <grit-part>
++  <message name="IDS_HELIUM_NOISE_TITLE" desc="Title of the Helium fingerprinting protection setting.">
++    Fingerprinting protection
++  </message>
++  <message name="IDS_HELIUM_NOISE_SUMMARY" desc="Description of Helium fingerprinting protection.">
++    Makes browser and device fingerprinting harder by adding subtle, site-specific variation to selected web APIs. Fingerprinting cannot be prevented completely.
++  </message>
++  <message name="IDS_HELIUM_NOISE_SITES_TITLE" desc="Title of the site exceptions settings row for fingerprinting protection.">
++    Site exceptions
++  </message>
++  <message name="IDS_HELIUM_NOISE_SITES_SUMMARY" desc="Description of fingerprinting protection site exceptions.">
++    Choose websites where fingerprinting protection is turned off or explicitly allowed.
++  </message>
+ </grit-part>
