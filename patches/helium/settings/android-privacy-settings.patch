@@ -10,13 +10,11 @@
          android:key="third_party_cookies"
          android:title="@string/third_party_cookies_link_row_label"
          android:fragment="org.chromium.components.browser_ui.site_settings.SingleCategorySettings" />
-     <org.chromium.components.browser_ui.settings.ChromeSwitchPreference
-         android:key="helium_noise_enabled"
--        android:title="Fingerprinting protection"
--        android:summary="Makes browser and device fingerprinting harder with subtle, site-specific variation. Fingerprinting cannot be prevented completely."
++    <org.chromium.components.browser_ui.settings.ChromeSwitchPreference
++        android:key="helium_noise_enabled"
 +        android:title="@string/helium_fingerprinting_protection_title"
 +        android:summary="@string/helium_fingerprinting_protection_summary"
-         android:persistent="false" />
++        android:persistent="false" />
      <org.chromium.components.browser_ui.settings.ChromeBasePreference
          android:key="do_not_track"
          android:title="@string/do_not_track_title"
