@@ -22,12 +22,17 @@ jobs:
           ref: main
           fetch-depth: 1
 
+      - name: Set up required Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.10"
+
       - name: Prepare Python environment
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p build-diagnostics build/android
-          python3.10 -m venv build/android/venv
+          python -m venv build/android/venv
           build/android/venv/bin/python -m pip install --disable-pip-version-check -r .requirements.txt
 
       - name: Record initial runner capacity
